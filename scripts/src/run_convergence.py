@@ -1,11 +1,11 @@
 import argparse
-from concurrent.futures import ProcessPoolExecutor, as_completed
-from datetime import datetime
-from pathlib import Path
 import re
 import subprocess
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import datetime
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -13,7 +13,7 @@ import seaborn as sns
 from tqdm import tqdm
 
 sys.path.append(str(Path(__file__).resolve().parent))
-from common import OPTIMIZERS, ROOT_DIR, print_error, print_info
+from scripts.core.common import OPTIMIZERS, ROOT_DIR, print_error, print_info
 
 LOG_LINE_RE = re.compile(r'Iter:\s*(\d+)\s*\|\s*Fitness:\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)')
 

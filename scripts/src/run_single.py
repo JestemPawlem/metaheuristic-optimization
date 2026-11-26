@@ -1,12 +1,12 @@
 import argparse
-from pathlib import Path
 import subprocess
 import sys
 import time
 import uuid
+from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent))
-from common import print_error, print_info, ROOT_DIR, EXE_PATH, OPTIMIZERS
+from scripts.core.common import EXE_PATH, OPTIMIZERS, ROOT_DIR, print_error, print_info
 
 
 def generate_run_id() -> str:

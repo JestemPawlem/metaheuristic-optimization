@@ -1,12 +1,13 @@
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
 sys.path.append(str(Path(__file__).resolve().parent))
-from common import print_error, print_info
+from scripts.core.common import print_error, print_info
 
 
 def get_latest_session_dir(results_dir: Path) -> Path:
