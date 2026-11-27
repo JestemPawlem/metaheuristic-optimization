@@ -18,6 +18,7 @@ struct optimization_result
 	std::size_t n_evaluations{};
 	std::array<float, Dim> best_parameters{};
 	float best_fitness{};
+	std::vector<float> metrics;
 };
 
 
@@ -28,3 +29,5 @@ struct iteration_data
 	std::array<float, Dim> best_parameters{};
     float best_fitness{};
 };
+
+using metadata_list = std::vector<std::pair<std::string, std::string>>;

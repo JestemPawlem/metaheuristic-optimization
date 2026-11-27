@@ -20,28 +20,43 @@ class ant_colony_optimization : public optimizer<Dim>
 public:
     using iteration_callback = typename optimizer<Dim>::iteration_callback;
 
-	ant_colony_optimization(
-		const optimization_problem<Dim>& problem,
-		std::size_t n_solutions,
-		std::size_t n_iterations,
-		float locality,
-		float evaporation) :
-		problem_(problem),
-		n_solutions_(n_solutions),
-		n_iterations_(n_iterations),
-		locality_(locality),
-		evaporation_(evaporation)
-	{};
+    struct parameters
+    {
+        std::size_t n_solutions{};
+        std::size_t n_iterations{};
+
+        float locality{};
+        float evaporation{};
+    };
+
+    ant_colony_optimization(
+        const optimization_problem<Dim>& problem,
+        const parameters& parameters) :
+        problem_(problem),
+        parameters_(parameters)
+    {}
+
+    metadata_list metadata() const noexcept override
+    {
+        return {
+            { "algorithm", "aco" },
+            { "n_solutions", std::to_string(parameters_.n_solutions) },
+            { "n_iterations", std::to_string(parameters_.n_iterations) },
+            { "aco_locality", std::to_string(parameters_.locality) },
+            { "aco_evaporation", std::to_string(parameters_.evaporation) }
+        };
+    }
 
     optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
     {
         evaluation_counter<Dim> evaluate(problem_);
         const optimization_bounds<Dim>& bounds = problem_.bounds();
+        const auto& [n_solutions, n_iterations, locality, evaporation] = parameters_;
 
         std::vector<solution> solutions(n_solutions_);
-        solutions.reserve(n_solutions_ * 2);
+        solutions.reserve(n_solutions * 2);
 
-        for (std::size_t i{}; i < n_solutions_; ++i)
+        for (std::size_t i{}; i < n_solutions; ++i)
         {
             for (std::size_t d{}; d < Dim; ++d)
                 solutions[i].parameters[d] = rng::uniform(bounds.lower[d], bounds.upper[d]);
@@ -59,30 +74,30 @@ public:
 
         sort_solutions(solutions);
 
-        std::vector<float> weights(n_solutions_);
-        const float denom = locality_ * n_solutions_ * std::sqrt(2.0f * std::numbers::pi_v<float>);
-        for (std::size_t p{}; p < n_solutions_; ++p)
+        std::vector<float> weights(n_solutions);
+        const float denom = locality * n_solutions * std::sqrt(2.0f * std::numbers::pi_v<float>);
+        for (std::size_t p{}; p < n_solutions; ++p)
         {
             const float p_f = static_cast<float>(p);
-            float exp_arg = -(p_f * p_f) / (2.0f * locality_ * locality_ * n_solutions_ * n_solutions_);
+            float exp_arg = -(p_f * p_f) / (2.0f * locality * locality * n_solutions * n_solutions);
             weights[p] = (1.0f / denom) * std::exp(exp_arg);
         }
 
-        std::vector<solution> new_solutions(n_solutions_);
+        std::vector<solution> new_solutions(n_solutions);
 
-        for (std::size_t i{}; i < n_iterations_; ++i)
+        for (std::size_t i{}; i < n_iterations; ++i)
         {
-            for (std::size_t s{}; s < n_solutions_; ++s)
+            for (std::size_t s{}; s < n_solutions; ++s)
             {
                 std::size_t l = rng::discrete(weights);
 
                 for (std::size_t d{}; d < Dim; ++d)
                 {
                     float sum_dist{};
-                    for (std::size_t e{}; e < n_solutions_; ++e)
+                    for (std::size_t e{}; e < n_solutions; ++e)
                         sum_dist += std::abs(solutions[e].parameters[d] - solutions[l].parameters[d]);
 
-                    float sigma = evaporation_ * (sum_dist / static_cast<float>(n_solutions_ - 1));
+                    float sigma = evaporation * (sum_dist / static_cast<float>(n_solutions - 1));
                     sigma = std::max(sigma, 1e-6f);
 
                     new_solutions[s].parameters[d] = std::clamp(rng::normal(solutions[l].parameters[d], sigma),
@@ -94,7 +109,7 @@ public:
 
             solutions.insert(solutions.end(), new_solutions.begin(), new_solutions.end());
             sort_solutions(solutions);
-            solutions.resize(n_solutions_);
+            solutions.resize(n_solutions);
 
             if (on_iteration)
                 on_iteration(iteration_data<Dim>
@@ -115,11 +130,7 @@ public:
 
 private:
 	const optimization_problem<Dim>& problem_;
-
-	std::size_t n_solutions_;
-	std::size_t n_iterations_;
-	float locality_;
-	float evaporation_;
+    const parameters parameters_;
 
 	struct solution
 	{

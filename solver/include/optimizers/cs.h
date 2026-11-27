@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <limits>
 #include <numbers>
+#include <string>
 #include <vector>
 
 #include "evaluation_counter.h"
@@ -31,6 +32,16 @@ public:
         n_iterations_(n_iterations),
         pa_(pa)
     {}
+
+    metadata_list metadata() const noexcept override
+    {
+        return {
+            { "algorithm", "cs" },
+            { "n_solutions", std::to_string(n_solutions_) },
+            { "n_iterations", std::to_string(n_iterations_) },
+            { "cs_pa", std::to_string(pa_) }
+        };
+    }
 
     optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
     {

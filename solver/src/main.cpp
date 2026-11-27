@@ -27,8 +27,8 @@ int main(int argc, char* argv[])
 
         const std::filesystem::path session_dir = cfg.get_string("session_dir", "results");
         const std::string run_id = cfg.get_string("run_id", "0");
-        const std::string problem_name = cfg.get_string("problem", "sphere3");
-        const std::string algorithm = cfg.get_string("algorithm", "sca");
+        const std::string problem_name = cfg.get_string("problem", "ihcp");
+        const std::string algorithm = cfg.get_string("algorithm", "pso");
         const std::size_t n_runs = cfg.get("n_runs", 10uz);
         const bool verbose = cfg.get("verbose", true);
 
@@ -45,14 +45,13 @@ int main(int argc, char* argv[])
         auto run = [&]<std::size_t Dim>()
         {
             auto model = problem_factory<Dim>::create(base_name, cfg);
-            auto setup = optimizer_factory<Dim>::create(algorithm, *model, cfg);
+            auto opt_factory = optimizer_factory<Dim>::create(cfg);
 
             std::println("Running {} optimization on {}...", algorithm, problem_name);
-            std::vector<optimization_result<Dim>> results =
-                run_experiment(n_runs, setup.factory, verbose);
+            std::vector<optimization_result<Dim>> results = run_experiment<Dim>(n_runs, *model, opt_factory, verbose);
 
             csv_logger logger(session_dir, run_id);
-            logger.log(algorithm, *model, results, setup.hyperparams);
+            logger.log(*opt_factory(*model), *model, results);
 
             std::println("\n===== EXPERIMENT COMPLETE [{} | {}] =====", algorithm, problem_name);
             std::println("Completed runs:            {}", results.size());

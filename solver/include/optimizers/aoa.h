@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <string>
 #include <vector>
 
 #include "evaluation_counter.h"
@@ -23,11 +24,12 @@ public:
 	{
 		std::size_t n_solutions{};
 		std::size_t n_iterations{};
-		float c1 = 2.0f;
-		float c2 = 6.0f;
-		float c3 = 2.0f;
-		float c4 = 0.5f;
+		float c1{};
+		float c2{};
+		float c3{};
+		float c4{};
 	};
+
 
 	archimedes_optimization_algorithm(
 		const optimization_problem<Dim>& problem,
@@ -35,6 +37,19 @@ public:
 		problem_(problem),
 		parameters_(parameters)
 	{}
+
+	metadata_list metadata() const noexcept override
+	{
+		return {
+			{ "algorithm", "aoa" },
+			{ "n_solutions", std::to_string(parameters_.n_solutions) },
+			{ "n_iterations", std::to_string(parameters_.n_iterations) },
+			{ "aoa_c1", std::to_string(parameters_.c1) },
+			{ "aoa_c2", std::to_string(parameters_.c2) },
+			{ "aoa_c3", std::to_string(parameters_.c3) },
+			{ "aoa_c4", std::to_string(parameters_.c4) }
+		};
+	}
 
 	optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
 	{

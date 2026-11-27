@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <limits>
+#include <string>
 #include <vector>
 
 #include "evaluation_counter.h"
@@ -33,6 +34,18 @@ public:
         c1_(c1),
         c2_(c2)
     {}
+
+    metadata_list metadata() const noexcept override
+    {
+        return {
+            { "algorithm", "pso" },
+            { "n_solutions", std::to_string(n_solutions_) },
+            { "n_iterations", std::to_string(n_iterations_) },
+            { "pso_inertia", std::to_string(inertia_) },
+            { "pso_c1", std::to_string(c1_) },
+            { "pso_c2", std::to_string(c2_) }
+        };
+    }
 
     optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
     {

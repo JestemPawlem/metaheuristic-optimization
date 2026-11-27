@@ -5,7 +5,9 @@
 #include <cmath>
 #include <cstddef>
 #include <span>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "optimization_problem.h"
@@ -87,9 +89,9 @@ public:
         return (measurement_step * tau) * sq_error;
     }
 
-    std::span<const std::string_view> metric_names() const noexcept override
+    std::span<const std::string> metric_names() const noexcept override
     {
-        static constexpr std::array<std::string_view, 1> names{ "mae" };
+        static constexpr std::array<std::string, 1> names{ "mae" };
         return names;
     }
 
@@ -107,12 +109,20 @@ public:
         {
             for (std::size_t j{}; j < num_measurements; ++j)
             {
-                float diff = std::abs(reconstructed[i][j] - measured_temperatures_[i * num_measurements + j]);
+                float diff = std::abs(reconstructed[i][j] - exact_temperatures_[i * num_measurements + j]);
                 sum_abs_err += diff;
             }
         }
 
         return { sum_abs_err / static_cast<float>(total_points) };
+    }
+
+    metadata_list metadata() const override
+    {
+        return {
+            { "problem", "ihcp" },
+            { "ihcp_noise", std::to_string(noise_level_) }
+        };
     }
 
     const std::vector<float>& exact_temperatures() const noexcept { return exact_temperatures_; }

@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <string>
 #include <vector>
 
 #include "evaluation_counter.h"
@@ -27,6 +28,15 @@ public:
         n_solutions_(n_solutions),
         n_iterations_(n_iterations)
     {}
+
+    metadata_list metadata() const noexcept override
+    {
+        return {
+            { "algorithm", "gwo" },
+            { "n_solutions", std::to_string(n_solutions_) },
+            { "n_iterations", std::to_string(n_iterations_) }
+        };
+    }
 
     optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
     {

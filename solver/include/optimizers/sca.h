@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <string>
 #include <vector>
 
 #include "evaluation_counter.h"
@@ -28,12 +29,24 @@ public:
 		float r3_max = 2.0f;
 	};
 
+
 	sine_cosine_algorithm(
 		const optimization_problem<Dim>& problem,
 		const parameters& parameters) :
 		problem_(problem),
 		parameters_(parameters)
 	{}
+
+	metadata_list metadata() const noexcept override
+	{
+		return {
+			{ "algorithm", "sca" },
+			{ "n_solutions", std::to_string(parameters_.n_solutions) },
+			{ "n_iterations", std::to_string(parameters_.n_iterations) },
+			{ "sca_a", std::to_string(parameters_.a) },
+			{ "sca_r3_max", std::to_string(parameters_.r3_max) }
+		};
+	}
 
 	optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
 	{

@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <limits>
+#include <string>
 #include <vector>
 
 #include "evaluation_counter.h"
@@ -11,6 +12,7 @@
 #include "optimizers/optimizer.h"
 #include "problems/optimization_problem.h"
 #include "random.h"
+
 
 template <std::size_t Dim>
 class real_coded_genetic_algorithm : public optimizer<Dim>
@@ -30,6 +32,17 @@ public:
         crossover_rate_(crossover_rate),
         mutation_rate_(mutation_rate)
     {}
+
+    metadata_list metadata() const noexcept override
+    {
+        return {
+            { "algorithm", "rcga" },
+            { "n_solutions", std::to_string(n_solutions_) },
+            { "n_iterations", std::to_string(n_iterations_) },
+            { "rcga_crossover_rate", std::to_string(crossover_rate_) },
+            { "rcga_mutation_rate", std::to_string(mutation_rate_) }
+        };
+    }
 
     optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
     {
