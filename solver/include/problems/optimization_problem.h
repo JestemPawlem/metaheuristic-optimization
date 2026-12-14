@@ -34,8 +34,5 @@ public:
         return {};
     }
 
-    virtual metadata_list metadata() const
-    {
-        return {};
-    }
+    virtual metadata_list metadata() const = 0;
 };

@@ -1,0 +1,43 @@
+seed: 0
+n_runs: 50
+
+problems:
+  - name: sphere3
+    n_solutions: 50
+    max_evaluations: 15000
+
+  - name: rastrigin3
+    n_solutions: 50
+    max_evaluations: 15000
+
+  - name: rosenbrock3
+    n_solutions: 50
+    max_evaluations: 15000
+  
+  - name: sphere6
+    n_solutions: 50
+    max_evaluations: 15000
+  
+  - name: rastrigin6
+    n_solutions: 50
+    max_evaluations: 15000
+  
+  - name: rosenbrock6
+    n_solutions: 50
+    max_evaluations: 15000
+
+optimizers:
+  aco:
+    aco.locality: 0.3
+    aco.evaporation: 0.85
+  cs:
+    cs.pa: 0.25
+  gtoa: {}
+  gwo: {}
+  pso:
+    pso.inertia: 0.7
+    pso.c1: 1.5
+    pso.c2: 1.5
+  rcga:
+    rcga.crossover_rate: 0.8
+    rcga.mutation_rate: 0.1

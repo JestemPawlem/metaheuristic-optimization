@@ -5,9 +5,9 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <string>
 #include <vector>
 
-#include "evaluation_counter.h"
 #include "optimization_types.h"
 #include "optimizers/optimizer.h"
 #include "problems/optimization_problem.h"
@@ -18,12 +18,9 @@ template <std::size_t Dim>
 class ant_colony_optimization : public optimizer<Dim>
 {
 public:
-    using iteration_callback = typename optimizer<Dim>::iteration_callback;
-
     struct parameters
     {
         std::size_t n_solutions{};
-        std::size_t n_iterations{};
 
         float locality{};
         float evaporation{};
@@ -31,8 +28,9 @@ public:
 
     ant_colony_optimization(
         const optimization_problem<Dim>& problem,
+        std::size_t max_evaluations,
         const parameters& parameters) :
-        problem_(problem),
+        optimizer<Dim>(problem, max_evaluations),
         parameters_(parameters)
     {}
 
@@ -41,19 +39,19 @@ public:
         return {
             { "algorithm", "aco" },
             { "n_solutions", std::to_string(parameters_.n_solutions) },
-            { "n_iterations", std::to_string(parameters_.n_iterations) },
             { "aco_locality", std::to_string(parameters_.locality) },
             { "aco_evaporation", std::to_string(parameters_.evaporation) }
         };
     }
 
-    optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
-    {
-        evaluation_counter<Dim> evaluate(problem_);
-        const optimization_bounds<Dim>& bounds = problem_.bounds();
-        const auto& [n_solutions, n_iterations, locality, evaporation] = parameters_;
 
-        std::vector<solution> solutions(n_solutions_);
+protected:
+    void run() override
+    {
+        const optimization_bounds<Dim>& bounds = this->bounds();
+        const auto& [n_solutions, locality, evaporation] = parameters_;
+
+        std::vector<solution> solutions(n_solutions);
         solutions.reserve(n_solutions * 2);
 
         for (std::size_t i{}; i < n_solutions; ++i)
@@ -61,7 +59,7 @@ public:
             for (std::size_t d{}; d < Dim; ++d)
                 solutions[i].parameters[d] = rng::uniform(bounds.lower[d], bounds.upper[d]);
 
-            solutions[i].fitness = evaluate(solutions[i].parameters);
+            solutions[i].fitness = this->evaluate(solutions[i].parameters);
         }
 
         auto sort_solutions = [](std::vector<solution>& pop)
@@ -84,8 +82,9 @@ public:
         }
 
         std::vector<solution> new_solutions(n_solutions);
+        std::size_t iteration{};
 
-        for (std::size_t i{}; i < n_iterations; ++i)
+        while (this->has_budget())
         {
             for (std::size_t s{}; s < n_solutions; ++s)
             {
@@ -104,37 +103,24 @@ public:
                         bounds.lower[d], bounds.upper[d]);
                 }
 
-                new_solutions[s].fitness = evaluate(new_solutions[s].parameters);
+                new_solutions[s].fitness = this->evaluate(new_solutions[s].parameters);
             }
 
             solutions.insert(solutions.end(), new_solutions.begin(), new_solutions.end());
             sort_solutions(solutions);
             solutions.resize(n_solutions);
 
-            if (on_iteration)
-                on_iteration(iteration_data<Dim>
-                {
-                    i + 1,
-                    solutions.front().parameters,
-                    solutions.front().fitness
-                });
+            this->report_iteration(++iteration);
         }
-
-        return optimization_result<Dim>
-        {
-            evaluate.count(),
-            solutions.front().parameters,
-            solutions.front().fitness
-        };
     }
 
+
 private:
-	const optimization_problem<Dim>& problem_;
     const parameters parameters_;
 
-	struct solution
-	{
-		std::array<float, Dim> parameters{};
-		float fitness{};
-	};
+    struct solution
+    {
+        std::array<float, Dim> parameters{};
+        float fitness{};
+    };
 };

@@ -50,7 +50,8 @@ public:
             for (float m : results[i].metrics)
                 file << ',' << m;
 
-            file << ',' << results[i].n_evaluations;
+            file << ',' << results[i].n_evaluations
+                << ',' << opt.max_evaluations();
 
             for (const auto& [_, value] : problem_meta)
                 file << ',' << value;
@@ -87,7 +88,7 @@ private:
         for (std::string_view metric : problem.metric_names())
             file << ',' << metric;
 
-        file << ",n_evaluations";
+        file << ",n_evaluations,max_evaluations";
 
         for (const auto& [name, _] : problem_meta)
             file << ',' << name;

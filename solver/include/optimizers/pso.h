@@ -3,11 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <limits>
 #include <string>
 #include <vector>
 
-#include "evaluation_counter.h"
 #include "optimization_types.h"
 #include "optimizer.h"
 #include "problems/optimization_problem.h"
@@ -18,39 +16,39 @@ template <std::size_t Dim>
 class particle_swarm_optimization : public optimizer<Dim>
 {
 public:
-    using iteration_callback = typename optimizer<Dim>::iteration_callback;
+    struct parameters
+    {
+        std::size_t n_solutions{};
+        float inertia{};
+        float c1{};
+        float c2{};
+    };
 
     particle_swarm_optimization(
         const optimization_problem<Dim>& problem,
-        std::size_t n_solutions,
-        std::size_t n_iterations,
-        float inertia,
-        float c1,
-        float c2) :
-        problem_(problem),
-        n_solutions_(n_solutions),
-        n_iterations_(n_iterations),
-        inertia_(inertia),
-        c1_(c1),
-        c2_(c2)
+        std::size_t max_evaluations,
+        const parameters& parameters) :
+        optimizer<Dim>(problem, max_evaluations),
+        parameters_(parameters)
     {}
 
     metadata_list metadata() const noexcept override
     {
         return {
             { "algorithm", "pso" },
-            { "n_solutions", std::to_string(n_solutions_) },
-            { "n_iterations", std::to_string(n_iterations_) },
-            { "pso_inertia", std::to_string(inertia_) },
-            { "pso_c1", std::to_string(c1_) },
-            { "pso_c2", std::to_string(c2_) }
+            { "n_solutions", std::to_string(parameters_.n_solutions) },
+            { "pso_inertia", std::to_string(parameters_.inertia) },
+            { "pso_c1", std::to_string(parameters_.c1) },
+            { "pso_c2", std::to_string(parameters_.c2) }
         };
     }
 
-    optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
+
+protected:
+    void run() override
     {
-        evaluation_counter<Dim> evaluate(problem_);
-        const optimization_bounds<Dim>& bounds = problem_.bounds();
+        const optimization_bounds<Dim>& bounds = this->bounds();
+        const auto& [n_solutions, inertia, c1, c2] = parameters_;
 
         std::array<float, Dim> ranges{};
         std::array<float, Dim> max_step{};
@@ -60,11 +58,9 @@ public:
             max_step[d] = ranges[d] * 0.1f;
         }
 
-        std::vector<solution> solutions(n_solutions_);
-        std::array<float, Dim> best_parameters{};
-        float best_fitness = std::numeric_limits<float>::max();
+        std::vector<solution> solutions(n_solutions);
 
-        for (std::size_t i{}; i < n_solutions_; ++i)
+        for (std::size_t i{}; i < n_solutions; ++i)
         {
             for (std::size_t d{}; d < Dim; ++d)
             {
@@ -73,28 +69,25 @@ public:
                 solutions[i].best_parameters[d] = solutions[i].parameters[d];
             }
 
-            float fitness = evaluate(solutions[i].parameters);
-            solutions[i].best_fitness = fitness;
-
-            if (fitness < best_fitness)
-            {
-                best_parameters = solutions[i].parameters;
-                best_fitness = fitness;
-            }
+            solutions[i].best_fitness = this->evaluate(solutions[i].parameters);
         }
 
-        for (std::size_t i{}; i < n_iterations_; ++i)
+        std::size_t iteration{};
+
+        while (this->has_budget())
         {
-            for (std::size_t s{}; s < n_solutions_; ++s)
+            for (std::size_t s{}; s < n_solutions; ++s)
             {
+                const auto& global_best = this->best_parameters();
+
                 for (std::size_t d{}; d < Dim; ++d)
                 {
                     float r1 = rng::uniform();
                     float r2 = rng::uniform();
 
-                    solutions[s].step[d] = inertia_ * solutions[s].step[d] +
-                        c1_ * r1 * (solutions[s].best_parameters[d] - solutions[s].parameters[d]) +
-                        c2_ * r2 * (best_parameters[d] - solutions[s].parameters[d]);
+                    solutions[s].step[d] = inertia * solutions[s].step[d] +
+                        c1 * r1 * (solutions[s].best_parameters[d] - solutions[s].parameters[d]) +
+                        c2 * r2 * (global_best[d] - solutions[s].parameters[d]);
 
                     solutions[s].step[d] = std::clamp(solutions[s].step[d], -max_step[d], max_step[d]);
                     solutions[s].parameters[d] += solutions[s].step[d];
@@ -111,46 +104,22 @@ public:
                     }
                 }
 
-                float fitness = evaluate(solutions[s].parameters);
+                float fitness = this->evaluate(solutions[s].parameters);
 
                 if (fitness < solutions[s].best_fitness)
                 {
                     solutions[s].best_parameters = solutions[s].parameters;
                     solutions[s].best_fitness = fitness;
-
-                    if (fitness < best_fitness)
-                    {
-                        best_parameters = solutions[s].parameters;
-                        best_fitness = fitness;
-                    }
                 }
             }
 
-            if (on_iteration)
-                on_iteration(iteration_data<Dim>
-                {
-                    i + 1,
-                    best_parameters,
-                    best_fitness
-                });
+            this->report_iteration(++iteration);
         }
-
-        return optimization_result<Dim>
-        {
-            evaluate.count(),
-            best_parameters,
-            best_fitness
-        };
     }
 
-private:
-    const optimization_problem<Dim>& problem_;
 
-    std::size_t n_solutions_;
-    std::size_t n_iterations_;
-    float inertia_;
-    float c1_;
-    float c2_;
+private:
+    const parameters parameters_;
 
     struct solution
     {

@@ -48,7 +48,8 @@ int main(int argc, char* argv[])
             auto opt_factory = optimizer_factory<Dim>::create(cfg);
 
             std::println("Running {} optimization on {}...", algorithm, problem_name);
-            std::vector<optimization_result<Dim>> results = run_experiment<Dim>(n_runs, *model, opt_factory, verbose);
+            std::vector<optimization_result<Dim>> results =
+                run_experiment<Dim>(n_runs, *model, opt_factory, verbose);
 
             csv_logger logger(session_dir, run_id);
             logger.log(*opt_factory(*model), *model, results);

@@ -2,12 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <string>
 #include <vector>
 
-#include "evaluation_counter.h"
 #include "optimization_types.h"
 #include "optimizers/optimizer.h"
 #include "problems/optimization_problem.h"
@@ -18,60 +19,83 @@ template <std::size_t Dim>
 class grey_wolf_optimizer : public optimizer<Dim>
 {
 public:
-    using iteration_callback = typename optimizer<Dim>::iteration_callback;
+    struct parameters
+    {
+        std::size_t n_solutions{};
+    };
 
     grey_wolf_optimizer(
         const optimization_problem<Dim>& problem,
-        std::size_t n_solutions,
-        std::size_t n_iterations) :
-        problem_(problem),
-        n_solutions_(n_solutions),
-        n_iterations_(n_iterations)
+        std::size_t max_evaluations,
+        const parameters& parameters) :
+        optimizer<Dim>(problem, max_evaluations),
+        parameters_(parameters)
     {}
 
     metadata_list metadata() const noexcept override
     {
         return {
             { "algorithm", "gwo" },
-            { "n_solutions", std::to_string(n_solutions_) },
-            { "n_iterations", std::to_string(n_iterations_) }
+            { "n_solutions", std::to_string(parameters_.n_solutions) }
         };
     }
 
-    optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
+
+protected:
+    void run() override
     {
-        evaluation_counter<Dim> evaluate(problem_);
-        const optimization_bounds<Dim>& bounds = problem_.bounds();
+        const optimization_bounds<Dim>& bounds = this->bounds();
+        const std::size_t n_solutions = parameters_.n_solutions;
 
-        std::vector<solution> solutions(n_solutions_);
+        assert(n_solutions >= 3);
 
-        for (std::size_t i{}; i < n_solutions_; ++i)
+        std::vector<solution> solutions(n_solutions);
+
+        for (std::size_t i{}; i < n_solutions; ++i)
         {
             for (std::size_t d{}; d < Dim; ++d)
                 solutions[i].parameters[d] = rng::uniform(bounds.lower[d], bounds.upper[d]);
 
-            solutions[i].fitness = evaluate(solutions[i].parameters);
+            solutions[i].fitness = this->evaluate(solutions[i].parameters);
         }
 
-        auto update_hierarchy = [](std::vector<solution>& pop)
+        solution alpha{};
+        solution beta{};
+        solution delta{};
+
+        auto update_hierarchy = [&](const std::vector<solution>& pop)
             {
-                std::partial_sort(pop.begin(), pop.begin() + 3, pop.end(),
-                    [](const solution& a, const solution& b)
+                alpha = {}; beta = {}; delta = {};
+
+                for (const solution& s : pop)
+                {
+                    if (s.fitness < alpha.fitness)
                     {
-                        return a.fitness < b.fitness;
-                    });
+                        delta = beta;
+                        beta = alpha;
+                        alpha = s;
+                    }
+                    else if (s.fitness < beta.fitness)
+                    {
+                        delta = beta;
+                        beta = s;
+                    }
+                    else if (s.fitness < delta.fitness)
+                    {
+                        delta = s;
+                    }
+                }
             };
 
         update_hierarchy(solutions);
-        solution alpha = solutions[0];
-        solution beta = solutions[1];
-        solution delta = solutions[2];
 
-        for (std::size_t iter{}; iter < n_iterations_; ++iter)
+        std::size_t iteration{};
+
+        while (this->has_budget())
         {
-            const float a = 2.0f * (1.0f - static_cast<float>(iter) / static_cast<float>(n_iterations_));
+            const float a = 2.0f * std::pow(1.0f - this->progress(), 2.0f);
 
-            for (std::size_t i{}; i < n_solutions_; ++i)
+            for (std::size_t i{}; i < n_solutions; ++i)
             {
                 std::array<float, Dim> new_parameters{};
 
@@ -96,47 +120,33 @@ public:
                     float X3 = delta.parameters[d] - A3 * D_delta;
 
                     new_parameters[d] = std::clamp(
-                        (X1 + X2 + X3) / 3.0f,
+                        0.5f * X1 +  0.3f * X2 + 0.2f * X3,
                         bounds.lower[d],
                         bounds.upper[d]
                     );
                 }
 
-                solutions[i].parameters = new_parameters;
-                solutions[i].fitness = evaluate(new_parameters);
+                const float fitness = this->evaluate(new_parameters);
+                if (fitness < solutions[i].fitness)
+                {
+                    solutions[i].parameters = new_parameters;
+                    solutions[i].fitness = fitness;
+                }
             }
 
             update_hierarchy(solutions);
-            alpha = solutions[0];
-            beta = solutions[1];
-            delta = solutions[2];
 
-            if (on_iteration)
-            {
-                on_iteration(iteration_data<Dim>{
-                    iter + 1,
-                    alpha.parameters,
-                    alpha.fitness
-                });
-            }
+            this->report_iteration(++iteration);
         }
-
-        return optimization_result<Dim>{
-            evaluate.count(),
-            alpha.parameters,
-            alpha.fitness
-        };
     }
 
-private:
-    const optimization_problem<Dim>& problem_;
 
-    std::size_t n_solutions_;
-    std::size_t n_iterations_;
+private:
+    const parameters parameters_;
 
     struct solution
     {
         std::array<float, Dim> parameters{};
-        float fitness{};
+        float fitness = std::numeric_limits<float>::max();
     };
 };

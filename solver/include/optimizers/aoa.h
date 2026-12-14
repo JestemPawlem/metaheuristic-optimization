@@ -8,33 +8,30 @@
 #include <string>
 #include <vector>
 
-#include "evaluation_counter.h"
 #include "optimization_types.h"
 #include "optimizer.h"
 #include "problems/optimization_problem.h"
 #include "random.h"
 
+
 template <std::size_t Dim>
 class archimedes_optimization_algorithm : public optimizer<Dim>
 {
 public:
-	using iteration_callback = typename optimizer<Dim>::iteration_callback;
-
 	struct parameters
 	{
 		std::size_t n_solutions{};
-		std::size_t n_iterations{};
 		float c1{};
 		float c2{};
 		float c3{};
 		float c4{};
 	};
 
-
 	archimedes_optimization_algorithm(
 		const optimization_problem<Dim>& problem,
+		std::size_t max_evaluations,
 		const parameters& parameters) :
-		problem_(problem),
+		optimizer<Dim>(problem, max_evaluations),
 		parameters_(parameters)
 	{}
 
@@ -43,7 +40,6 @@ public:
 		return {
 			{ "algorithm", "aoa" },
 			{ "n_solutions", std::to_string(parameters_.n_solutions) },
-			{ "n_iterations", std::to_string(parameters_.n_iterations) },
 			{ "aoa_c1", std::to_string(parameters_.c1) },
 			{ "aoa_c2", std::to_string(parameters_.c2) },
 			{ "aoa_c3", std::to_string(parameters_.c3) },
@@ -51,15 +47,16 @@ public:
 		};
 	}
 
-	optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
+
+protected:
+	void run() override
 	{
 		constexpr float eps = std::numeric_limits<float>::min();
 		constexpr float u = 1.0f;
 		constexpr float l = 0.1f;
 
-		evaluation_counter<Dim> evaluate(problem_);
-		const optimization_bounds<Dim>& bounds = problem_.bounds();
-		const auto& [n_solutions, n_iterations, c1, c2, c3, c4] = parameters_;
+		const optimization_bounds<Dim>& bounds = this->bounds();
+		const auto& [n_solutions, c1, c2, c3, c4] = parameters_;
 
 		std::vector<solution> solutions(n_solutions);
 		solution best{};
@@ -74,28 +71,20 @@ public:
 			solutions[s].density = rng::uniform();
 			solutions[s].volume = rng::uniform();
 
-			const float fitness = evaluate(solutions[s].parameters);
+			const float fitness = this->evaluate(solutions[s].parameters);
 			solutions[s].fitness = fitness;
 
 			if (s == 0 || fitness < best.fitness)
 				best = solutions[s];
 		}
 
-		const auto tf_operator = [n_iterations](std::size_t i)
-			{
-				const float progress = static_cast<float>(i + 1) / n_iterations;
-				return std::exp(progress - 1.0f);
-			};
-		const auto d_operator = [n_iterations](std::size_t i)
-			{
-				const float progress = static_cast<float>(i + 1) / n_iterations;
-				return std::exp(1.0f - progress) - progress;
-			};
+		std::size_t iteration{};
 
-		for (std::size_t i{}; i < n_iterations; ++i)
+		while (this->has_budget())
 		{
-			const float tf = tf_operator(i);
-			const float d_factor = d_operator(i);
+			const float progress = this->progress();
+			const float tf = std::exp(progress - 1.0f);
+			const float d_factor = std::exp(1.0f - progress) - progress;
 
 			for (std::size_t s{}; s < n_solutions; ++s)
 			{
@@ -177,35 +166,19 @@ public:
 						bounds.upper[d]);
 				}
 
-				const float fitness = evaluate(solutions[s].parameters);
+				const float fitness = this->evaluate(solutions[s].parameters);
 				solutions[s].fitness = fitness;
 
 				if (fitness < best.fitness)
 					best = solutions[s];
 			}
 
-			if (on_iteration)
-			{
-				on_iteration(iteration_data<Dim>
-				{
-					i + 1,
-					best.parameters,
-					best.fitness
-				});
-			}
+			this->report_iteration(++iteration);
 		}
-
-		return optimization_result<Dim>
-		{
-			evaluate.count(),
-			best.parameters,
-			best.fitness
-		};
 	}
 
 
 private:
-	const optimization_problem<Dim>& problem_;
 	const parameters parameters_;
 
 	struct solution

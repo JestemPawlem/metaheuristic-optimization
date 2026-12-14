@@ -33,13 +33,11 @@ std::vector<optimization_result<Dim>> run_experiment(
             std::println("]");
         };
 
-    if (!verbose)
-        std::println("Starting {} optimization runs...", n_runs);
+    std::println("Starting {} optimization runs...", n_runs);
 
     for (std::size_t run{}; run < n_runs; ++run)
     {
-        if (!verbose)
-            std::println("\n--- Run {} / {} ---", run + 1, n_runs);
+        std::println("\n--- Run {} / {} ---", run + 1, n_runs);
 
         auto opt = optimizer_factory(problem);
         optimization_result<Dim> result = opt->optimize(on_iteration);

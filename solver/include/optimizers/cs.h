@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "evaluation_counter.h"
 #include "optimization_types.h"
 #include "optimizers/optimizer.h"
 #include "problems/optimization_problem.h"
@@ -20,33 +19,35 @@ template <std::size_t Dim>
 class cuckoo_search : public optimizer<Dim>
 {
 public:
-    using iteration_callback = typename optimizer<Dim>::iteration_callback;
+    struct parameters
+    {
+        std::size_t n_solutions{};
+        float pa{};
+    };
 
     cuckoo_search(
         const optimization_problem<Dim>& problem,
-        std::size_t n_solutions,
-        std::size_t n_iterations,
-        float pa) :
-        problem_(problem),
-        n_solutions_(n_solutions),
-        n_iterations_(n_iterations),
-        pa_(pa)
+        std::size_t max_evaluations,
+        const parameters& parameters) :
+        optimizer<Dim>(problem, max_evaluations),
+        parameters_(parameters)
     {}
 
     metadata_list metadata() const noexcept override
     {
         return {
             { "algorithm", "cs" },
-            { "n_solutions", std::to_string(n_solutions_) },
-            { "n_iterations", std::to_string(n_iterations_) },
-            { "cs_pa", std::to_string(pa_) }
+            { "n_solutions", std::to_string(parameters_.n_solutions) },
+            { "cs_pa", std::to_string(parameters_.pa) }
         };
     }
 
-    optimization_result<Dim> optimize(iteration_callback on_iteration = {}) override
+
+protected:
+    void run() override
     {
-        evaluation_counter<Dim> evaluate(problem_);
-        const optimization_bounds<Dim>& bounds = problem_.bounds();
+        const optimization_bounds<Dim>& bounds = this->bounds();
+        const auto& [n_solutions, pa] = parameters_;
 
         constexpr float beta = 1.5f;
         const float sigma_u = std::pow(
@@ -55,37 +56,44 @@ public:
             1.0f / beta
         );
 
-        std::vector<solution> solutions(n_solutions_);
-        solution best;
+        auto draw_levy = [&]() -> float
+            {
+                float u = rng::normal(0.0f, sigma_u);
+                float abs_v = std::max(std::abs(rng::normal()), std::numeric_limits<float>::min());
+                return u / std::pow(abs_v, 1.0f / beta);
+            };
 
-        for (std::size_t i{}; i < n_solutions_; ++i)
+        std::vector<solution> solutions(n_solutions);
+
+        for (std::size_t i{}; i < n_solutions; ++i)
         {
             for (std::size_t d{}; d < Dim; ++d)
                 solutions[i].parameters[d] = rng::uniform(bounds.lower[d], bounds.upper[d]);
 
-            solutions[i].fitness = evaluate(solutions[i].parameters);
-
-            if (solutions[i].fitness < best.fitness)
-                best = solutions[i];
+            solutions[i].fitness = this->evaluate(solutions[i].parameters);
         }
 
-        for (std::size_t iter{}; iter < n_iterations_; ++iter)
-        {
-            for (std::size_t i{}; i < n_solutions_; ++i)
-            {
-                if (solutions[i].parameters == best.parameters)
-                    continue;
+        const std::size_t n_abandoned = std::min<std::size_t>(
+            static_cast<std::size_t>(std::round(pa * static_cast<float>(n_solutions))),
+            n_solutions - 1
+        );
+        const std::size_t n_keep = n_solutions - n_abandoned;
 
+        std::size_t iteration{};
+
+        while (this->has_budget())
+        {
+            for (std::size_t i{}; i < n_solutions; ++i)
+            {
+                const auto& best_params = this->best_parameters();
                 std::array<float, Dim> new_parameters{};
+
+                if (solutions[i].parameters == best_params)
+                    continue;
 
                 for (std::size_t d{}; d < Dim; ++d)
                 {
-                    float u = rng::normal(0.0f, sigma_u);
-                    float abs_v = std::max(std::abs(rng::normal()), std::numeric_limits<float>::min());
-                    float levy_step = u / std::pow(abs_v, 1.0f / beta);
-
-                    float step_size = 0.3f * levy_step * (solutions[i].parameters[d] - best.parameters[d]);
-
+                    float step_size = 0.35f * std::abs(draw_levy()) * (best_params[d] - solutions[i].parameters[d]);
                     new_parameters[d] = std::clamp(
                         solutions[i].parameters[d] + step_size,
                         bounds.lower[d],
@@ -93,77 +101,56 @@ public:
                     );
                 }
 
-                float fitness = evaluate(new_parameters);
+                if (new_parameters == solutions[i].parameters)
+                    continue;
+
+                float fitness = this->evaluate(new_parameters);
 
                 if (fitness < solutions[i].fitness)
                 {
                     solutions[i].parameters = new_parameters;
                     solutions[i].fitness = fitness;
-
-                    if (fitness < best.fitness)
-                        best = solutions[i];
                 }
             }
 
-            for (std::size_t i{}; i < n_solutions_; ++i)
-            {
-                if (rng::bernoulli(pa_))
-                {
-                    std::size_t j = rng::index(n_solutions_);
-                    std::size_t k = rng::index(n_solutions_);
-
-                    while (j == i) j = rng::index(n_solutions_);
-                    while (k == i || k == j) k = rng::index(n_solutions_);
-
-                    std::array<float, Dim> new_parameters{};
-                    for (std::size_t d{}; d < Dim; ++d)
-                    {
-                        new_parameters[d] = solutions[i].parameters[d] +
-                            rng::uniform() * (solutions[j].parameters[d] - solutions[k].parameters[d]);
-
-                        new_parameters[d] = std::clamp(
-                            new_parameters[d],
-                            bounds.lower[d],
-                            bounds.upper[d]
-                        );
-                    }
-
-                    float fitness = evaluate(new_parameters);
-
-                    if (fitness < solutions[i].fitness)
-                    {
-                        solutions[i].parameters = new_parameters;
-                        solutions[i].fitness = fitness;
-
-                        if (fitness < best.fitness)
-                            best = solutions[i];
-                    }
-                }
-            }
-
-            if (on_iteration)
-            {
-                on_iteration(iteration_data<Dim>{
-                    iter + 1,
-                    best.parameters,
-                    best.fitness
+            std::sort(solutions.begin(), solutions.end(), [](const solution& a, const solution& b) {
+                return a.fitness < b.fitness;
                 });
-            }
-        }
 
-        return optimization_result<Dim>{
-            evaluate.count(),
-            best.parameters,
-            best.fitness
-        };
+            for (std::size_t i = n_keep; i < n_solutions; ++i)
+            {
+                std::size_t base = rng::index(n_keep);
+                std::size_t j = rng::index(n_keep);
+                std::size_t k = rng::index(n_keep);
+                while (k == j) k = rng::index(n_keep);
+
+                std::array<float, Dim> new_parameters{};
+
+                for (std::size_t d{}; d < Dim; ++d)
+                {
+                    new_parameters[d] = std::clamp(
+                        solutions[base].parameters[d] + rng::uniform() * (solutions[j].parameters[d] - solutions[k].parameters[d]),
+                        bounds.lower[d],
+                        bounds.upper[d]
+                    );
+                }
+
+                float fitness = this->evaluate(new_parameters);
+
+                if (fitness < solutions[i].fitness)
+                {
+                    solutions[i].parameters = new_parameters;
+                    solutions[i].fitness = fitness;
+                }
+            }
+
+            this->report_iteration(++iteration);
+        }
     }
 
-private:
-    const optimization_problem<Dim>& problem_;
 
-    std::size_t n_solutions_;
-    std::size_t n_iterations_;
-    float pa_;
+private:
+    const parameters parameters_;
 
     struct solution
     {
