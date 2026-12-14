@@ -1,0 +1,26 @@
+seed: 0
+n_runs: 20
+
+problems:
+  - name: sphere3
+    min_solutions: 10
+    max_solutions: 24
+    min_evaluations: 200
+    max_evaluations: 480
+    n_points: 8
+
+optimizers:
+  aco:
+    aco.locality: 0.3
+    aco.evaporation: 0.85
+  cs:
+    cs.pa: 0.25
+  gtoa: {}
+  gwo: {}
+  pso:
+    pso.inertia: 0.7
+    pso.c1: 1.5
+    pso.c2: 1.5
+  rcga:
+    rcga.crossover_rate: 0.8
+    rcga.mutation_rate: 0.1

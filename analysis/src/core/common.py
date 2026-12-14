@@ -8,9 +8,10 @@ logger = get_logger(__name__)
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 RESULTS_DIR = ROOT_DIR / 'results'
+CONFIGS_DIR = ROOT_DIR / 'analysis' / 'configs'
 EXE_PATH = ROOT_DIR / 'solver' / 'out' / 'build' / 'x64-Release' / 'optimizer.exe'
 
-OPTIMIZERS = ['aco', 'aoa', 'cs', 'gwo', 'pso', 'rcga', 'sca']
+OPTIMIZERS = ['aco', 'aoa', 'cs', 'gtoa', 'gwo', 'pso', 'rcga', 'sca']
 
 
 def get_latest_session_dir(prefix: str) -> Path:
@@ -36,3 +37,21 @@ def load_and_aggregate(session_dir: Path) -> pd.DataFrame:
         aggregated_path,
     )
     return df
+
+def compute_ylim(
+    df: pd.DataFrame,
+    x_col: str,
+    y_col: str,
+    margin: float = 0.1,
+    reference: float | None = None,
+) -> tuple[float, float]:
+    group_medians = df.groupby(['algorithm', x_col])[y_col].median()
+    y_min = float(group_medians.min())
+    y_max = float(group_medians.max())
+
+    if reference is not None:
+        y_min = min(y_min, reference)
+        y_max = max(y_max, reference)
+
+    span = max(y_max - y_min, abs(y_max) * 0.01, 1e-6)
+    return y_min - margin * span, y_max + margin * span

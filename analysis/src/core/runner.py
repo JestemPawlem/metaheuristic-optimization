@@ -1,7 +1,7 @@
 import subprocess
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -34,14 +34,14 @@ DEFAULT_HYPERPARAMS: dict[str, Any] = {
 class ExperimentTask:
     session_dir: Path
     run_id: str
-    seed: int
-    n_runs: int
     problem: str
     algorithm: str
     n_solutions: int
-    n_iterations: int
-    problem_params: dict[str, Any]
-    hyperparams: dict[str, Any]
+    max_evaluations: int
+    seed: int = 0
+    n_runs: int = 10
+    problem_params: dict[str, Any] = field(default_factory=dict)
+    hyperparams: dict[str, Any] = field(default_factory=dict)
     quiet: bool = True
 
 
@@ -60,7 +60,7 @@ def write_config(config_path: Path, task: ExperimentTask) -> None:
         '',
         f'algorithm = {task.algorithm}',
         f'n_solutions = {task.n_solutions}',
-        f'n_iterations = {task.n_iterations}',
+        f'max_evaluations = {task.max_evaluations}',
         '',
         *(f'{k} = {v}' for k, v in merged_hyperparams.items()),
     ]

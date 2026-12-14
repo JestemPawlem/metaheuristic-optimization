@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <numbers>
 #include <string>
+#include <string_view>
 
 #include "optimization_problem.h"
 #include "optimization_types.h"
@@ -14,6 +15,8 @@ template <std::size_t Dim>
 class benchmark_problem : public optimization_problem<Dim>
 {
 public:
+	using metadata_list = typename optimization_problem<Dim>::metadata_list;
+
 	const optimization_bounds<Dim>& bounds() const noexcept override
 	{
 		return bounds_;
@@ -24,8 +27,16 @@ public:
 		return parameter_names_;
 	}
 
+	metadata_list metadata() const override
+	{
+		return {
+			{ "problem", problem_name_ }
+		};
+	}
+
 protected:
-	benchmark_problem(float lower_bound, float upper_bound)
+	benchmark_problem(std::string_view base_name, float lower_bound, float upper_bound) :
+		problem_name_(std::string(base_name) + std::to_string(Dim))
 	{
 		bounds_.lower.fill(lower_bound);
 		bounds_.upper.fill(upper_bound);
@@ -35,8 +46,10 @@ protected:
 	}
 
 	benchmark_problem(
+		std::string_view base_name,
 		const std::array<float, Dim>& lower_bounds,
-		const std::array<float, Dim>& upper_bounds)
+		const std::array<float, Dim>& upper_bounds) :
+		problem_name_(std::string(base_name) + std::to_string(Dim))
 	{
 		bounds_.lower = lower_bounds;
 		bounds_.upper = upper_bounds;
@@ -46,6 +59,7 @@ protected:
 	}
 
 private:
+	std::string problem_name_;
 	optimization_bounds<Dim> bounds_{};
 	std::array<std::string, Dim> parameter_names_{};
 };
@@ -56,7 +70,7 @@ class sphere_problem : public benchmark_problem<Dim>
 {
 public:
 	sphere_problem(float lower = -100.0f, float upper = 100.0f) :
-		benchmark_problem<Dim>(lower, upper)
+		benchmark_problem<Dim>("sphere", lower, upper)
 	{}
 
 	float evaluate(const std::array<float, Dim>& x) const override
@@ -75,7 +89,7 @@ class rastrigin_problem : public benchmark_problem<Dim>
 {
 public:
 	rastrigin_problem(float lower = -5.12f, float upper = 5.12f) :
-		benchmark_problem<Dim>(lower, upper)
+		benchmark_problem<Dim>("rastrigin", lower, upper)
 	{}
 
 	float evaluate(const std::array<float, Dim>& x) const override
@@ -98,7 +112,7 @@ class rosenbrock_problem : public benchmark_problem<Dim>
 
 public:
 	rosenbrock_problem(float lower = -5.0f, float upper = 10.0f) :
-		benchmark_problem<Dim>(lower, upper)
+		benchmark_problem<Dim>("rosenbrock", lower, upper)
 	{}
 
 	float evaluate(const std::array<float, Dim>& x) const override
@@ -120,7 +134,7 @@ class ackley_problem : public benchmark_problem<Dim>
 {
 public:
 	ackley_problem(float lower = -32.768f, float upper = 32.768f) :
-		benchmark_problem<Dim>(lower, upper)
+		benchmark_problem<Dim>("ackley", lower, upper)
 	{}
 
 	float evaluate(const std::array<float, Dim>& x) const override
@@ -152,7 +166,7 @@ public:
 	bukin6_problem(
 		std::array<float, Dim> lower = { -15.0f, -3.0f },
 		std::array<float, Dim> upper = { -5.0f, 3.0f }) :
-		benchmark_problem<Dim>(lower, upper)
+		benchmark_problem<Dim>("bukin6", lower, upper)
 	{}
 
 	float evaluate(const std::array<float, Dim>& x) const override
@@ -169,7 +183,7 @@ class beale_problem : public benchmark_problem<Dim>
 {
 public:
 	beale_problem(float lower = -4.5f, float upper = 4.5f) :
-		benchmark_problem<Dim>(lower, upper)
+		benchmark_problem<Dim>("beale", lower, upper)
 	{}
 
 	float evaluate(const std::array<float, Dim>& x) const override

@@ -8,9 +8,14 @@ import pandas as pd
 import seaborn as sns
 from matplotlib import ticker
 
-from src.core.common import OPTIMIZERS, ROOT_DIR, get_latest_session_dir
+from src.core.common import (
+    OPTIMIZERS,
+    ROOT_DIR,
+    compute_ylim,
+    get_latest_session_dir,
+)
 from src.core.logger import get_logger
-from src.ihcp.runner import ExperimentTask, run_batch
+from src.core.runner import ExperimentTask, run_batch
 from src.ihcp.utils import TRUE_PARAMETERS
 
 logger = get_logger(__name__)
@@ -32,24 +37,6 @@ def load_and_aggregate(session_dir: Path) -> pd.DataFrame:
         aggregated_path,
     )
     return df
-
-
-def _compute_ylim(
-    df: pd.DataFrame,
-    y_col: str,
-    margin: float = 0.1,
-    reference: float | None = None,
-) -> tuple[float, float]:
-    group_medians = df.groupby(['algorithm', 'n_evaluations'])[y_col].median()
-    y_min = float(group_medians.min())
-    y_max = float(group_medians.max())
-
-    if reference is not None:
-        y_min = min(y_min, reference)
-        y_max = max(y_max, reference)
-
-    span = max(y_max - y_min, abs(y_max) * 0.01, 1e-6)
-    return y_min - margin * span, y_max + margin * span
 
 
 def _extract_final_budget(df: pd.DataFrame) -> pd.DataFrame:
@@ -183,10 +170,23 @@ def _export_summary_table(final_df: pd.DataFrame, output_dir: Path) -> None:
 def _plot_noise_subset(df: pd.DataFrame, output_dir: Path, noise_level: float) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     title_suffix = f' (noise = {noise_level:g})'
+    legend_kwargs = {
+        'title': 'Algorithm',
+        'fontsize': 8,
+        'title_fontsize': 8.5,
+        'ncol': 2,
+        'frameon': True,
+        'facecolor': 'white',
+        'framealpha': 0.9,
+        'borderpad': 0.35,
+        'labelspacing': 0.25,
+        'handlelength': 1.4,
+        'columnspacing': 0.8,
+    }
 
     plot_df = df.copy()
     plot_df['n_evaluations'] = (
-        plot_df.groupby(['algorithm', 'n_solutions', 'n_iterations'])['n_evaluations']
+        plot_df.groupby(['algorithm', 'n_solutions', 'max_evaluations'])['n_evaluations']
         .transform('mean')
         .round()
         .astype(int)
@@ -213,8 +213,8 @@ def _plot_noise_subset(df: pd.DataFrame, output_dir: Path, noise_level: float) -
     )
     ax.set_xlabel('Evaluations', fontsize=10)
     ax.set_ylabel('Best Fitness', fontsize=10)
-    ax.legend(title='Algorithm', frameon=True, facecolor='white', framealpha=0.9)
-    ax.set_ylim(*_compute_ylim(plot_df, 'fitness'))
+    ax.legend(**legend_kwargs)
+    ax.set_ylim(*compute_ylim(plot_df, 'n_evaluations', 'fitness'))
     fig.tight_layout()
     fig.savefig(output_dir / 'fitness_vs_evaluations.png')
     plt.close(fig)
@@ -240,8 +240,8 @@ def _plot_noise_subset(df: pd.DataFrame, output_dir: Path, noise_level: float) -
     )
     ax.set_xlabel('Evaluations', fontsize=10)
     ax.set_ylabel('MAE [K]', fontsize=10)
-    ax.legend(title='Algorithm', frameon=True, facecolor='white', framealpha=0.9)
-    ax.set_ylim(*_compute_ylim(plot_df, 'mae'))
+    ax.legend(**legend_kwargs)
+    ax.set_ylim(*compute_ylim(plot_df, 'n_evaluations', 'mae'))
     fig.tight_layout()
     fig.savefig(output_dir / 'mae_vs_evaluations.png')
     plt.close(fig)
@@ -294,8 +294,8 @@ def _plot_noise_subset(df: pd.DataFrame, output_dir: Path, noise_level: float) -
         )
         ax.set_xlabel('Evaluations', fontsize=10)
         ax.set_ylabel(ylabel, fontsize=10)
-        ax.legend(title='Algorithm', frameon=True, facecolor='white', framealpha=0.9)
-        ax.set_ylim(*_compute_ylim(plot_df, col, reference=true_val))
+        ax.legend(**legend_kwargs)
+        ax.set_ylim(*compute_ylim(plot_df, 'n_evaluations', col, reference=true_val))
         fig.tight_layout()
         fig.savefig(output_dir / f'{col}_vs_evaluations.png')
         plt.close(fig)
@@ -316,7 +316,7 @@ def generate_artifacts(df: pd.DataFrame, output_dir: Path) -> None:
         'mae',
         'n_evaluations',
         'n_solutions',
-        'n_iterations',
+        'max_evaluations',
         'ihcp_noise',
     }
     if not required.issubset(df.columns):
@@ -384,11 +384,14 @@ def main() -> None:
         logger.info('Session directory: %s', session_dir)
 
         configurations = [
-            {'n_solutions': 8, 'n_iterations': 8},
-            {'n_solutions': 12, 'n_iterations': 12},
-            {'n_solutions': 16, 'n_iterations': 16},
-            {'n_solutions': 20, 'n_iterations': 20},
-            {'n_solutions': 24, 'n_iterations': 24},
+            {'n_solutions': 10, 'max_evaluations': 200},
+            {'n_solutions': 12, 'max_evaluations': 240},
+            {'n_solutions': 14, 'max_evaluations': 280},
+            {'n_solutions': 16, 'max_evaluations': 320},
+            {'n_solutions': 18, 'max_evaluations': 360},
+            {'n_solutions': 20, 'max_evaluations': 400},
+            {'n_solutions': 22, 'max_evaluations': 440},
+            {'n_solutions': 24, 'max_evaluations': 480},
         ]
 
         grid = product(args.noise_levels, args.optimizers, configurations)
@@ -401,9 +404,8 @@ def main() -> None:
                 problem='ihcp',
                 algorithm=opt,
                 n_solutions=cfg['n_solutions'],
-                n_iterations=cfg['n_iterations'],
+                max_evaluations=cfg['max_evaluations'],
                 problem_params={'ihcp.noise': noise_level},
-                hyperparams={},
                 quiet=not args.verbose,
             )
             for task_idx, (noise_level, opt, cfg) in enumerate(grid, start=1)
