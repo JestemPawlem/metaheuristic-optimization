@@ -27,7 +27,7 @@ std::vector<optimization_result<Dim>> run_experiment(
             if (!verbose)
                 return;
 
-            std::print("Iter: {:3} | Fitness: {:12.4f} | Params: [", d.iteration, d.best_fitness);
+            std::print("Evals: {:3} | Fitness: {:12.6f} | Params: [", d.evaluations, d.best_fitness);
             for (std::size_t i{}; i < Dim; ++i)
                 std::print("{}{:.4f}", (i > 0 ? ", " : ""), d.best_parameters[i]);
             std::println("]");

@@ -25,7 +25,7 @@ struct optimization_result
 template <std::size_t Dim>
 struct iteration_data
 {
-    std::size_t iteration{};
+    std::size_t evaluations{};
 	std::array<float, Dim> best_parameters{};
     float best_fitness{};
 };

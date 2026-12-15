@@ -70,14 +70,14 @@ protected:
         return static_cast<float>(eval_count_) / static_cast<float>(max_evaluations_);
     }
 
-    void report_iteration(std::size_t iteration) const
+    void report_iteration() const
     {
         if (on_iteration_)
         {
             on_iteration_(iteration_data<Dim>{
-                iteration,
-                    best_parameters_,
-                    best_fitness_
+                eval_count_,
+                best_parameters_,
+                best_fitness_
             });
         }
     }

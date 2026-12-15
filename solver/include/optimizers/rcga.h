@@ -64,8 +64,6 @@ protected:
             population[i].fitness = this->evaluate(population[i].parameters);
         }
 
-        std::size_t iteration{};
-
         while (this->has_budget())
         {
             const float progress = this->progress();
@@ -134,7 +132,7 @@ protected:
                     return a.fitness < b.fitness;
                 });
 
-            this->report_iteration(++iteration);
+            this->report_iteration();
         }
     }
 

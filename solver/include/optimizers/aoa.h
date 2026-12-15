@@ -78,8 +78,6 @@ protected:
 				best = solutions[s];
 		}
 
-		std::size_t iteration{};
-
 		while (this->has_budget())
 		{
 			const float progress = this->progress();
@@ -173,7 +171,7 @@ protected:
 					best = solutions[s];
 			}
 
-			this->report_iteration(++iteration);
+			this->report_iteration();
 		}
 	}
 
