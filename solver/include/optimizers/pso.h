@@ -72,8 +72,6 @@ protected:
             solutions[i].best_fitness = this->evaluate(solutions[i].parameters);
         }
 
-        std::size_t iteration{};
-
         while (this->has_budget())
         {
             for (std::size_t s{}; s < n_solutions; ++s)
@@ -113,7 +111,7 @@ protected:
                 }
             }
 
-            this->report_iteration(++iteration);
+            this->report_iteration();
         }
     }
 

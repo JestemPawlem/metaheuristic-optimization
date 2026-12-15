@@ -62,8 +62,6 @@ protected:
 			solutions[s].fitness = this->evaluate(solutions[s].parameters);
 		}
 
-		std::size_t iteration{};
-
 		while (this->has_budget())
 		{
 			const float r1 = a * (1.0f - this->progress());
@@ -90,7 +88,7 @@ protected:
 				solutions[s].fitness = this->evaluate(solutions[s].parameters);
 			}
 
-			this->report_iteration(++iteration);
+			this->report_iteration();
 		}
 	}
 

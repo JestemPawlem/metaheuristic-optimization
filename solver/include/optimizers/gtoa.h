@@ -57,7 +57,6 @@ protected:
 		}
 
 		const std::size_t half_size = n_solutions / 2;
-		std::size_t iteration{};
 
 		while (this->has_budget())
 		{
@@ -150,7 +149,7 @@ protected:
 					solutions[s] = candidate;
 			}
 
-			this->report_iteration(++iteration);
+			this->report_iteration();
 		}
 	}
 

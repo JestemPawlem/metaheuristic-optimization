@@ -79,8 +79,6 @@ protected:
         );
         const std::size_t n_keep = n_solutions - n_abandoned;
 
-        std::size_t iteration{};
-
         while (this->has_budget())
         {
             for (std::size_t i{}; i < n_solutions; ++i)
@@ -144,7 +142,7 @@ protected:
                 }
             }
 
-            this->report_iteration(++iteration);
+            this->report_iteration();
         }
     }
 

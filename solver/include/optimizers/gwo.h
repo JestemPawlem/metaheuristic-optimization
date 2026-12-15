@@ -89,8 +89,6 @@ protected:
 
         update_hierarchy(solutions);
 
-        std::size_t iteration{};
-
         while (this->has_budget())
         {
             const float a = 2.0f * std::pow(1.0f - this->progress(), 2.0f);
@@ -136,7 +134,7 @@ protected:
 
             update_hierarchy(solutions);
 
-            this->report_iteration(++iteration);
+            this->report_iteration();
         }
     }
 

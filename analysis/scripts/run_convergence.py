@@ -22,7 +22,7 @@ logger = get_logger(__name__)
 
 RUN_PATTERN = re.compile(r'--- Run (\d+) / \d+ ---')
 ITER_PATTERN = re.compile(
-    r'Iter:\s*(\d+)\s*\|\s*Fitness:\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)'
+    r'Evals:\s*(\d+)\s*\|\s*Fitness:\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)'
 )
 
 
@@ -56,7 +56,7 @@ def parse_log_file(log_path: Path) -> pd.DataFrame:
                     'n_solutions': n_solutions,
                     'max_evaluations': max_evaluations,
                     'run': run_idx,
-                    'iteration': int(iter_match.group(1)),
+                    'evaluations': int(iter_match.group(1)),
                     'fitness': float(iter_match.group(2)),
                 }
             )
@@ -86,8 +86,11 @@ def load_and_aggregate_logs(session_dir: Path) -> pd.DataFrame:
 
 
 def _export_summary_table(df: pd.DataFrame, output_dir: Path) -> None:
-    last_iter_per_run = df.groupby(['algorithm', 'run'])['iteration'].transform('max')
-    final_df = df[df['iteration'] == last_iter_per_run]
+    final_df = (
+        df.sort_values('evaluations')
+        .groupby(['algorithm', 'run'], as_index=False)
+        .last()
+    )
 
     rows: list[dict[str, Any]] = []
     for algo, grp in final_df.groupby('algorithm', sort=True):
@@ -96,7 +99,7 @@ def _export_summary_table(df: pd.DataFrame, output_dir: Path) -> None:
             {
                 'algorithm': str(algo),
                 'n_runs': len(grp),
-                'iterations': int(grp['iteration'].median()),
+                'evaluations': int(grp['evaluations'].median()),
                 'fitness_median': float(med),
                 'fitness_iqr': float(q75 - q25),
                 'fitness_mean': float(grp['fitness'].mean()),
@@ -114,7 +117,7 @@ def _plot_problem_subset(df: pd.DataFrame, output_dir: Path, problem: str) -> No
 
     g = sns.relplot(
         data=plot_df,
-        x='iteration',
+        x='evaluations',
         y='fitness',
         col='algorithm',
         col_order=algos,
@@ -135,7 +138,7 @@ def _plot_problem_subset(df: pd.DataFrame, output_dir: Path, problem: str) -> No
     for algo, ax in g.axes_dict.items():
         wide = (
             plot_df[plot_df['algorithm'] == algo]
-            .pivot(index='iteration', columns='run', values='fitness')
+            .pivot(index='evaluations', columns='run', values='fitness')
             .ffill()
         )
         ax.plot(
@@ -149,12 +152,12 @@ def _plot_problem_subset(df: pd.DataFrame, output_dir: Path, problem: str) -> No
     g.set(
         yscale='log',
         ylim=(1e-6, 10.0),
-        xlabel='Iteration',
+        xlabel='Evaluations',
         ylabel='Best Fitness',
     )
     g.set_titles('{col_name}')
     g.figure.suptitle(f'Convergence Curve — {problem}', y=1.02)
-    g.savefig(output_dir / 'fitness_vs_iteration.png', dpi=300, bbox_inches='tight')
+    g.savefig(output_dir / 'fitness_vs_evaluations.png', dpi=300, bbox_inches='tight')
     plt.close(g.figure)
 
     _export_summary_table(df, output_dir)

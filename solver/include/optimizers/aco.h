@@ -82,7 +82,6 @@ protected:
         }
 
         std::vector<solution> new_solutions(n_solutions);
-        std::size_t iteration{};
 
         while (this->has_budget())
         {
@@ -110,7 +109,7 @@ protected:
             sort_solutions(solutions);
             solutions.resize(n_solutions);
 
-            this->report_iteration(++iteration);
+            this->report_iteration();
         }
     }
 
